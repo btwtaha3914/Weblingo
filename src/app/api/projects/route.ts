@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { projects, projectDomains, installationTokens, auditEvents } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 import crypto from "crypto";
 import { getUserIdFromRequest } from "@/lib/auth";
 
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     const userId = getUserIdFromRequest(request) ?? 1;
     const apiKey = "wl_" + crypto.randomBytes(24).toString("hex");
 
-    const [newProj] = await db
+    await db
       .insert(projects)
       .values({
         userId,
@@ -49,8 +49,12 @@ export async function POST(request: Request) {
         sourceLanguage: "en",
         targetLanguages: Array.isArray(targetLanguages) ? targetLanguages : ["es", "ar", "ur"],
         apiKey,
-      })
-      .returning();
+      });
+
+    const [newProj] = await db
+      .select()
+      .from(projects)
+      .where(eq(projects.apiKey, apiKey));
 
     // Register domains
     const host = new URL(baseUrl).hostname;
@@ -62,7 +66,7 @@ export async function POST(request: Request) {
           projectId: newProj.id,
           domain: d,
           isVerified: true,
-        }).onConflictDoNothing();
+        }).onDuplicateKeyUpdate({ set: { id: sql`id` } });
       }
     }
 

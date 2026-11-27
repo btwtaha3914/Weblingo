@@ -16,24 +16,24 @@ import { eq, sql, desc, and } from "drizzle-orm";
 export async function getDashboardOverview(userId?: number) {
   // Query real database values
   const [projectsCountRes] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`count(*)` })
     .from(projects);
 
   const [pagesCountRes] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`count(*)` })
     .from(pages);
 
   const [stringsCountRes] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`count(*)` })
     .from(sourceStrings);
 
   const [translationsApprovedRes] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`count(*)` })
     .from(translations)
     .where(eq(translations.status, "approved"));
 
   const [translationsDraftRes] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`count(*)` })
     .from(translations)
     .where(eq(translations.status, "draft"));
 

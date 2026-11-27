@@ -1,22 +1,22 @@
 import {
-  pgTable,
-  serial,
+  mysqlTable,
+  int,
   text,
   varchar,
-  integer,
   boolean,
   timestamp,
-  jsonb,
+  json,
+  mediumtext,
   uniqueIndex,
   index,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/mysql-core";
 import { relations } from "drizzle-orm";
 
 // 1. Users Table
-export const users = pgTable(
+export const users = mysqlTable(
   "users",
   {
-    id: serial("id").primaryKey(),
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
     email: varchar("email", { length: 255 }).notNull().unique(),
     passwordHash: text("password_hash").notNull(),
     fullName: varchar("full_name", { length: 255 }).notNull(),
@@ -30,17 +30,17 @@ export const users = pgTable(
 );
 
 // 2. Projects Table
-export const projects = pgTable(
+export const projects = mysqlTable(
   "projects",
   {
-    id: serial("id").primaryKey(),
-    userId: integer("user_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    userId: int("user_id", { unsigned: true })
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 255 }).notNull(),
     baseUrl: text("base_url").notNull(),
     sourceLanguage: varchar("source_language", { length: 10 }).default("en").notNull(),
-    targetLanguages: jsonb("target_languages")
+    targetLanguages: json("target_languages")
       .$type<string[]>()
       .default(["es", "ar", "ur"])
       .notNull(),
@@ -56,11 +56,11 @@ export const projects = pgTable(
 );
 
 // 3. Project Domains (Allowed origins for widget script)
-export const projectDomains = pgTable(
+export const projectDomains = mysqlTable(
   "project_domains",
   {
-    id: serial("id").primaryKey(),
-    projectId: integer("project_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true })
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     domain: varchar("domain", { length: 255 }).notNull(),
@@ -74,10 +74,10 @@ export const projectDomains = pgTable(
 );
 
 // 4. Languages Catalogue
-export const supportedLanguages = pgTable(
+export const supportedLanguages = mysqlTable(
   "supported_languages",
   {
-    id: serial("id").primaryKey(),
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
     code: varchar("code", { length: 10 }).notNull().unique(),
     name: varchar("name", { length: 100 }).notNull(),
     nativeName: varchar("native_name", { length: 100 }).notNull(),
@@ -91,18 +91,18 @@ export const supportedLanguages = pgTable(
 );
 
 // 5. Pages Table
-export const pages = pgTable(
+export const pages = mysqlTable(
   "pages",
   {
-    id: serial("id").primaryKey(),
-    projectId: integer("project_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true })
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
-    urlPath: text("url_path").notNull(), // e.g. "/about" or "https://example.com/about"
+    urlPath: varchar("url_path", { length: 500 }).notNull(), // e.g. "/about" or "https://example.com/about"
     title: varchar("title", { length: 255 }).default("Untitled Page").notNull(),
     extractionStatus: varchar("extraction_status", { length: 50 }).default("pending").notNull(), // pending, extracted, failed
     translationStatus: varchar("translation_status", { length: 50 }).default("untranslated").notNull(), // untranslated, partial, translated
-    stringCount: integer("string_count").default(0).notNull(),
+    stringCount: int("string_count", { unsigned: true }).default(0).notNull(),
     lastExtractedAt: timestamp("last_extracted_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -114,16 +114,16 @@ export const pages = pgTable(
 );
 
 // 6. Source Strings (Normalized and deduplicated by SHA-256 hash)
-export const sourceStrings = pgTable(
+export const sourceStrings = mysqlTable(
   "source_strings",
   {
-    id: serial("id").primaryKey(),
-    projectId: integer("project_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true })
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     contentHash: varchar("content_hash", { length: 64 }).notNull(), // sha256(trimmed source text)
-    sourceText: text("source_text").notNull(),
-    wordCount: integer("word_count").default(0).notNull(),
+    sourceText: mediumtext("source_text").notNull(),
+    wordCount: int("word_count", { unsigned: true }).default(0).notNull(),
     contextHint: varchar("context_hint", { length: 100 }), // e.g. "button", "heading-1", "paragraph"
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
@@ -134,18 +134,18 @@ export const sourceStrings = pgTable(
 );
 
 // 7. Page-to-String Junction (Many-to-many relationship)
-export const pageStrings = pgTable(
+export const pageStrings = mysqlTable(
   "page_strings",
   {
-    id: serial("id").primaryKey(),
-    pageId: integer("page_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    pageId: int("page_id", { unsigned: true })
       .notNull()
       .references(() => pages.id, { onDelete: "cascade" }),
-    stringId: integer("string_id")
+    stringId: int("string_id", { unsigned: true })
       .notNull()
       .references(() => sourceStrings.id, { onDelete: "cascade" }),
     domSelector: text("dom_selector"), // CSS selector hint for widget replacement
-    occurrenceIndex: integer("occurrence_index").default(0).notNull(),
+    occurrenceIndex: int("occurrence_index", { unsigned: true }).default(0).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
@@ -155,19 +155,19 @@ export const pageStrings = pgTable(
 );
 
 // 8. Translations (Target language translations)
-export const translations = pgTable(
+export const translations = mysqlTable(
   "translations",
   {
-    id: serial("id").primaryKey(),
-    stringId: integer("string_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    stringId: int("string_id", { unsigned: true })
       .notNull()
       .references(() => sourceStrings.id, { onDelete: "cascade" }),
     targetLanguage: varchar("target_language", { length: 10 }).notNull(),
-    translatedText: text("translated_text").notNull(),
+    translatedText: mediumtext("translated_text").notNull(),
     status: varchar("status", { length: 50 }).default("draft").notNull(), // draft, approved, rejected
     modelVersion: varchar("model_version", { length: 50 }).default("ct2-int8-1.0").notNull(),
     isReviewed: boolean("is_reviewed").default(false).notNull(),
-    reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+    reviewedBy: int("reviewed_by", { unsigned: true }).references(() => users.id, { onDelete: "set null" }),
     reviewedAt: timestamp("reviewed_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -179,18 +179,18 @@ export const translations = pgTable(
 );
 
 // 9. Translation Jobs (Tracking asynchronous or batch jobs)
-export const translationJobs = pgTable(
+export const translationJobs = mysqlTable(
   "translation_jobs",
   {
-    id: serial("id").primaryKey(),
-    projectId: integer("project_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true })
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
-    pageId: integer("page_id").references(() => pages.id, { onDelete: "set null" }),
+    pageId: int("page_id", { unsigned: true }).references(() => pages.id, { onDelete: "set null" }),
     targetLanguage: varchar("target_language", { length: 10 }).notNull(),
     status: varchar("status", { length: 50 }).default("pending").notNull(), // pending, in_progress, completed, failed
-    totalStrings: integer("total_strings").default(0).notNull(),
-    completedStrings: integer("completed_strings").default(0).notNull(),
+    totalStrings: int("total_strings", { unsigned: true }).default(0).notNull(),
+    completedStrings: int("completed_strings", { unsigned: true }).default(0).notNull(),
     errorMessage: text("error_message"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -201,11 +201,11 @@ export const translationJobs = pgTable(
 );
 
 // 10. Glossary Entries (Terminology constraints)
-export const glossaryEntries = pgTable(
+export const glossaryEntries = mysqlTable(
   "glossary_entries",
   {
-    id: serial("id").primaryKey(),
-    projectId: integer("project_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true })
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     sourceTerm: varchar("source_term", { length: 255 }).notNull(),
@@ -221,15 +221,15 @@ export const glossaryEntries = pgTable(
 );
 
 // 11. Installation Tokens
-export const installationTokens = pgTable(
+export const installationTokens = mysqlTable(
   "installation_tokens",
   {
-    id: serial("id").primaryKey(),
-    projectId: integer("project_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true })
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     token: varchar("token", { length: 64 }).notNull().unique(),
-    domainWhitelist: jsonb("domain_whitelist").$type<string[]>().default([]).notNull(),
+    domainWhitelist: json("domain_whitelist").$type<string[]>().default([]).notNull(),
     isActive: boolean("is_active").default(true).notNull(),
     expiresAt: timestamp("expires_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -240,14 +240,14 @@ export const installationTokens = pgTable(
 );
 
 // 12. Audit Events
-export const auditEvents = pgTable(
+export const auditEvents = mysqlTable(
   "audit_events",
   {
-    id: serial("id").primaryKey(),
-    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
-    projectId: integer("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    userId: int("user_id", { unsigned: true }).references(() => users.id, { onDelete: "set null" }),
+    projectId: int("project_id", { unsigned: true }).references(() => projects.id, { onDelete: "cascade" }),
     eventType: varchar("event_type", { length: 100 }).notNull(), // project_created, page_extracted, translation_approved, etc.
-    details: jsonb("details").$type<Record<string, unknown>>().default({}).notNull(),
+    details: json("details").$type<Record<string, unknown>>().default({}).notNull(),
     ipAddress: varchar("ip_address", { length: 45 }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
@@ -257,11 +257,11 @@ export const auditEvents = pgTable(
 );
 
 // 13. User Translation Memory (per-user, private)
-export const userTranslationMemory = pgTable(
+export const userTranslationMemory = mysqlTable(
   "user_translation_memory",
   {
-    id: serial("id").primaryKey(),
-    userId: integer("user_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    userId: int("user_id", { unsigned: true })
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     sourceHash: varchar("source_hash", { length: 64 }).notNull(),
@@ -278,10 +278,10 @@ export const userTranslationMemory = pgTable(
 );
 
 // 14. Shared Translation Memory (public testing data, available to all users)
-export const sharedTranslationMemory = pgTable(
+export const sharedTranslationMemory = mysqlTable(
   "shared_translation_memory",
   {
-    id: serial("id").primaryKey(),
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
     sourceHash: varchar("source_hash", { length: 64 }).notNull(),
     sourceLang: varchar("source_lang", { length: 10 }).notNull(),
     targetLang: varchar("target_lang", { length: 10 }).notNull(),
@@ -295,17 +295,17 @@ export const sharedTranslationMemory = pgTable(
 );
 
 // 15. Usage Statistics
-export const usageStatistics = pgTable(
+export const usageStatistics = mysqlTable(
   "usage_statistics",
   {
-    id: serial("id").primaryKey(),
-    projectId: integer("project_id")
+    id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+    projectId: int("project_id", { unsigned: true })
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     date: varchar("date", { length: 10 }).notNull(), // "YYYY-MM-DD"
-    pageViews: integer("page_views").default(0).notNull(),
-    translatedChars: integer("translated_chars").default(0).notNull(),
-    widgetRequests: integer("widget_requests").default(0).notNull(),
+    pageViews: int("page_views", { unsigned: true }).default(0).notNull(),
+    translatedChars: int("translated_chars", { unsigned: true }).default(0).notNull(),
+    widgetRequests: int("widget_requests", { unsigned: true }).default(0).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [

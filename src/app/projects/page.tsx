@@ -21,12 +21,12 @@ export default async function ProjectsPage() {
   const projectStats = await Promise.all(
     allProjects.map(async (p: { id: number; name: string; baseUrl: string; targetLanguages: string[] }) => {
       const [pagesCount] = await db
-        .select({ count: sql<number>`count(*)::int` })
+        .select({ count: sql<number>`count(*)` })
         .from(pages)
         .where(eq(pages.projectId, p.id));
 
       const [stringsCount] = await db
-        .select({ count: sql<number>`count(*)::int` })
+        .select({ count: sql<number>`count(*)` })
         .from(sourceStrings)
         .where(eq(sourceStrings.projectId, p.id));
 

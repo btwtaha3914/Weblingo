@@ -23,7 +23,7 @@
 
 import { db } from "@/db";
 import { userTranslationMemory, sharedTranslationMemory } from "@/db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { hashSourceText } from "./auth";
 import {
   escapeSkeletonText,
@@ -207,7 +207,6 @@ async function callLibreTranslate(
   const body: Record<string, unknown> = {
     q,
     source: source === "auto" ? "auto" : toEngineCode(source),
-    target: toEngineCode(target),
     format,
   };
   if (LT_API_KEY) body.api_key = LT_API_KEY;
@@ -430,12 +429,12 @@ export async function saveMemory(
   await db
     .insert(sharedTranslationMemory)
     .values(rows)
-    .onConflictDoNothing();
+    .onDuplicateKeyUpdate({ set: { id: sql`id` } });
   if (userId) {
     await db
       .insert(userTranslationMemory)
       .values(rows.map((r) => ({ ...r, userId })))
-      .onConflictDoNothing();
+      .onDuplicateKeyUpdate({ set: { id: sql`id` } });
   }
 }
 

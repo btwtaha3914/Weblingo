@@ -1,5 +1,5 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/mysql2";
+import { createPool } from "mysql2/promise";
 import * as schema from "./schema";
 
 // Allow standalone scripts (tsx) to load .env when running outside Next.js
@@ -19,7 +19,7 @@ const databaseUrl = process.env.DATABASE_URL;
 // At runtime, DATABASE_URL must be set or queries will fail.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let db: any;
-let pool: Pool | null;
+let pool: any;
 
 if (!databaseUrl) {
   const mockChain = (): any => {
@@ -43,7 +43,7 @@ if (!databaseUrl) {
   db = new Proxy({}, {
     get(_target, prop) {
       if (prop === "query") return mockQuery;
-      if (prop === "execute") return () => Promise.resolve({ rows: [] });
+      if (prop === "execute") return () => Promise.resolve({ rows: [], insertId: 0, affectedRows: 0 });
       return (..._args: any[]) => mockChain();
     },
   }) as any;
@@ -51,21 +51,23 @@ if (!databaseUrl) {
   pool = null;
 } else {
   const globalForDb = globalThis as typeof globalThis & {
-    __arenaNextJsPostgresqlPool?: Pool;
+    __weblingoMysqlPool?: any;
   };
 
   pool =
-    globalForDb.__arenaNextJsPostgresqlPool ??
-    new Pool({
-      connectionString: databaseUrl,
-      connectionTimeoutMillis: 10_000,
+    globalForDb.__weblingoMysqlPool ??
+    createPool({
+      uri: databaseUrl,
+      connectionLimit: 10,
+      waitForConnections: true,
+      queueLimit: 0,
     });
 
   if (process.env.NODE_ENV !== "production") {
-    globalForDb.__arenaNextJsPostgresqlPool = pool;
+    globalForDb.__weblingoMysqlPool = pool;
   }
 
-  db = drizzle(pool, { schema });
+  db = drizzle(pool, { schema, mode: "default" });
 }
 
 export { db, pool };

@@ -18,7 +18,7 @@ import {
   supportedLanguages,
 } from "./schema";
 import { hashPassword } from "../lib/auth";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 export async function clearDatabase() {
   console.log("🧹 Clearing all extracted pages, strings, translations, and logs...");
@@ -43,7 +43,7 @@ export async function clearDatabase() {
 
   let userId: number;
   if (!existingUser) {
-    const [newUser] = await db
+    const insertedUser = await db
       .insert(users)
       .values({
         email: demoEmail,
@@ -51,7 +51,10 @@ export async function clearDatabase() {
         fullName: "Demo Administrator",
         role: "owner",
       })
-      .returning();
+      .$returningId();
+    const [newUser] = insertedUser.length
+      ? await db.select().from(users).where(eq(users.id, insertedUser[0].id))
+      : await db.select().from(users).where(eq(users.email, demoEmail));
     userId = newUser.id;
   } else {
     userId = existingUser.id;
@@ -59,7 +62,7 @@ export async function clearDatabase() {
 
   // 3. Ensure a clean active project with 0 strings and 0 pages exists
   const demoProjectApiKey = "wl_live_demo_key_77889900aabbccdd";
-  const [cleanProj] = await db
+  await db
     .insert(projects)
     .values({
       userId,
@@ -70,16 +73,19 @@ export async function clearDatabase() {
       isAutoPublish: true,
       apiKey: demoProjectApiKey,
     })
-    .onConflictDoUpdate({
-      target: projects.apiKey,
+    .onDuplicateKeyUpdate({
       set: {
         name: "My Website Project",
         baseUrl: "https://example.com",
         targetLanguages: ["es", "ar", "ur", "fr", "de"],
         isAutoPublish: true,
       },
-    })
-    .returning();
+    });
+
+  const [cleanProj] = await db
+    .select()
+    .from(projects)
+    .where(eq(projects.apiKey, demoProjectApiKey));
 
   // 4. Ensure domain access
   const domainsToSeed = ["localhost", "127.0.0.1", "demo.weblingo.local"];
@@ -91,7 +97,7 @@ export async function clearDatabase() {
         domain,
         isVerified: true,
       })
-      .onConflictDoNothing();
+      .onDuplicateKeyUpdate({ set: { id: sql`id` } });
   }
 
   // 5. Ensure installation token exists
@@ -103,7 +109,7 @@ export async function clearDatabase() {
       domainWhitelist: domainsToSeed,
       isActive: true,
     })
-    .onConflictDoNothing();
+    .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 
   console.log("🎉 Database is now completely clean and ready for fresh testing!");
 }

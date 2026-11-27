@@ -42,12 +42,12 @@ export default async function ProjectWorkspacePage(props: {
 
   // Compute stats
   const [stringsCountRes] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`count(*)` })
     .from(sourceStrings)
     .where(eq(sourceStrings.projectId, projectId));
 
   const [approvedCountRes] = await db
-    .select({ count: sql<number>`count(*)::int` })
+    .select({ count: sql<number>`count(*)` })
     .from(translations)
     .innerJoin(sourceStrings, eq(translations.stringId, sourceStrings.id))
     .where(eq(sourceStrings.projectId, projectId));

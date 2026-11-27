@@ -65,7 +65,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "An account with this email already exists" }, { status: 400 });
       }
 
-      const [newUser] = await db
+      const inserted = await db
         .insert(users)
         .values({
           email: cleanEmail,
@@ -73,7 +73,8 @@ export async function POST(request: Request) {
           fullName: fullName.trim(),
           role: "owner",
         })
-        .returning();
+        .$returningId();
+      const newUser = await db.query.users.findFirst({ where: eq(users.id, inserted[0].id) });
 
       const sessionToken = createSessionToken({
         id: newUser.id,

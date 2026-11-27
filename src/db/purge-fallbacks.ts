@@ -21,11 +21,11 @@ async function main() {
   const tables = ["translations", "shared_translation_memory", "user_translation_memory"] as const;
   for (const table of tables) {
     const count = await db.execute(
-      sql`select count(*)::int as n from ${sql.identifier(table)} where translated_text ~ ${PATTERN}`
+      sql`select count(*) as n from ${sql.identifier(table)} where translated_text REGEXP ${PATTERN}`
     );
-    const n = Number((count.rows?.[0] as { n?: number })?.n ?? 0);
+    const n = Number((Array.isArray(count) ? (count as any[])[0] : (count as any)?.rows?.[0])?.n ?? 0);
     if (apply && n > 0) {
-      await db.execute(sql`delete from ${sql.identifier(table)} where translated_text ~ ${PATTERN}`);
+      await db.execute(sql`delete from ${sql.identifier(table)} where translated_text REGEXP ${PATTERN}`);
       console.log(`${table}: deleted ${n} fallback rows`);
     } else {
       console.log(`${table}: ${n} fallback rows${apply ? "" : " (dry run; pass --yes to delete)"}`);

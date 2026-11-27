@@ -82,7 +82,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const [updated] = await db
+      await db
         .insert(translations)
         .values({
           stringId: Number(stringId),
@@ -93,8 +93,7 @@ export async function POST(request: Request) {
           reviewedAt: assignedStatus === "approved" ? new Date() : null,
           modelVersion: "human-reviewed",
         })
-        .onConflictDoUpdate({
-          target: [translations.stringId, translations.targetLanguage],
+        .onDuplicateKeyUpdate({
           set: {
             translatedText,
             status: assignedStatus,
@@ -103,7 +102,18 @@ export async function POST(request: Request) {
             updatedAt: new Date(),
           },
         })
-        .returning();
+        .execute();
+
+      const [updated] = await db
+        .select()
+        .from(translations)
+        .where(
+          and(
+            eq(translations.stringId, Number(stringId)),
+            eq(translations.targetLanguage, targetLanguage)
+          )
+        )
+        .limit(1);
 
       return NextResponse.json({ ok: true, translation: updated });
     }

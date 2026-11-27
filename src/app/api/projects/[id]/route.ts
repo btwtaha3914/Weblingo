@@ -38,7 +38,7 @@ export async function GET(
       .where(eq(projectDomains.projectId, projectId));
 
     const [stringsCount] = await db
-      .select({ count: sql<number>`count(*)::int` })
+      .select({ count: sql<number>`count(*)` })
       .from(sourceStrings)
       .where(eq(sourceStrings.projectId, projectId));
 
@@ -84,11 +84,15 @@ export async function PUT(
     if (Array.isArray(targetLanguages)) updateData.targetLanguages = targetLanguages;
     if (typeof isAutoPublish === "boolean") updateData.isAutoPublish = isAutoPublish;
 
-    const [updated] = await db
+    await db
       .update(projects)
       .set(updateData)
-      .where(eq(projects.id, projectId))
-      .returning();
+      .where(eq(projects.id, projectId));
+
+    const [updated] = await db
+      .select()
+      .from(projects)
+      .where(eq(projects.id, projectId));
 
     if (!updated) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
@@ -103,7 +107,7 @@ export async function PUT(
             projectId,
             domain: d.trim(),
             isVerified: true,
-          }).onConflictDoNothing();
+          }).onDuplicateKeyUpdate({ set: { id: sql`id` } });
         }
       }
     }

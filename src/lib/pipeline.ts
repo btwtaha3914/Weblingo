@@ -66,7 +66,7 @@ export interface StoredString {
 }
 
 export async function storeExtraction(projectId: number, extraction: ExtractionResult) {
-  const [page] = await db
+  await db
     .insert(pages)
     .values({
       projectId,
@@ -76,8 +76,7 @@ export async function storeExtraction(projectId: number, extraction: ExtractionR
       stringCount: extraction.stringCount,
       lastExtractedAt: new Date(),
     })
-    .onConflictDoUpdate({
-      target: [pages.projectId, pages.urlPath],
+    .onDuplicateKeyUpdate({
       set: {
         title: extraction.title.slice(0, 255),
         stringCount: extraction.stringCount,
@@ -86,7 +85,12 @@ export async function storeExtraction(projectId: number, extraction: ExtractionR
         updatedAt: new Date(),
       },
     })
-    .returning();
+    .execute();
+
+  const [page] = await db
+    .select()
+    .from(pages)
+    .where(and(eq(pages.projectId, projectId), eq(pages.urlPath, extraction.finalUrl || extraction.url)));
 
   const stored: StoredString[] = [];
   for (let i = 0; i < extraction.strings.length; i += 500) {
@@ -102,17 +106,21 @@ export async function storeExtraction(projectId: number, extraction: ExtractionR
           contextHint: s.contextHint,
         }))
       )
-      .onConflictDoUpdate({
-        target: [sourceStrings.projectId, sourceStrings.contentHash],
-        set: { contextHint: sql`excluded.context_hint` },
-      })
-      .returning({
+      .onDuplicateKeyUpdate({
+        set: { contextHint: sql`values(context_hint)` },
+      });
+
+    const sliceHashes = slice.map((s) => s.contentHash);
+    const fetchedRows = await db
+      .select({
         id: sourceStrings.id,
         contentHash: sourceStrings.contentHash,
         sourceText: sourceStrings.sourceText,
         contextHint: sourceStrings.contextHint,
-      });
-    stored.push(...rows);
+      })
+      .from(sourceStrings)
+      .where(and(eq(sourceStrings.projectId, projectId), inArray(sourceStrings.contentHash, sliceHashes)));
+    stored.push(...fetchedRows);
   }
 
   // Re-link the page to its current strings.
@@ -138,14 +146,14 @@ async function countPending(job: { projectId: number; pageId: number | null; tar
     ? sql`join page_strings ps on ps.string_id = s.id and ps.page_id = ${job.pageId}`
     : sql``;
   const res = await db.execute(sql`
-    select count(distinct s.id)::int as n
+    select count(distinct s.id) as n
     from source_strings s
     ${pageJoin}
     left join translations t on t.string_id = s.id and t.target_language = ${job.targetLanguage}
     where s.project_id = ${job.projectId}
       and (t.id is null or (t.status = 'failed' and t.updated_at < ${job.createdAt}))
   `);
-  return Number((res.rows?.[0] as { n?: number })?.n ?? 0);
+  return Number((Array.isArray(res) ? (res as any[])[0] : (res as any)?.rows?.[0])?.n ?? 0);
 }
 
 async function selectPending(
@@ -165,7 +173,7 @@ async function selectPending(
     order by s.id
     limit ${limit}
   `);
-  return (res.rows || []) as { id: number; source_text: string }[];
+  return (Array.isArray(res) ? (res as any[]) : ((res as any)?.rows || [])) as { id: number; source_text: string }[];
 }
 
 async function countFailed(job: { id: number; projectId: number; pageId: number | null; targetLanguage: string; createdAt: Date }) {
@@ -173,13 +181,13 @@ async function countFailed(job: { id: number; projectId: number; pageId: number 
     ? sql`join page_strings ps on ps.string_id = s.id and ps.page_id = ${job.pageId}`
     : sql``;
   const res = await db.execute(sql`
-    select count(distinct s.id)::int as n
+    select count(distinct s.id) as n
     from source_strings s
     ${pageJoin}
     join translations t on t.string_id = s.id and t.target_language = ${job.targetLanguage}
     where s.project_id = ${job.projectId} and t.status = 'failed' and t.updated_at >= ${job.createdAt}
   `);
-  return Number((res.rows?.[0] as { n?: number })?.n ?? 0);
+  return Number((Array.isArray(res) ? (res as any[])[0] : (res as any)?.rows?.[0])?.n ?? 0);
 }
 
 export async function createJob(projectId: number, targetLanguage: string, pageId: number | null) {
@@ -189,7 +197,7 @@ export async function createJob(projectId: number, targetLanguage: string, pageI
 
   const createdAt = new Date();
   const total = await countPending({ projectId, pageId, targetLanguage, createdAt });
-  const [job] = await db
+  const insertedJob = await db
     .insert(translationJobs)
     .values({
       projectId,
@@ -201,7 +209,12 @@ export async function createJob(projectId: number, targetLanguage: string, pageI
       createdAt,
       updatedAt: createdAt,
     })
-    .returning();
+    .$returningId();
+
+  const [job] = await db
+    .select()
+    .from(translationJobs)
+    .where(eq(translationJobs.id, insertedJob[0].id));
 
   const langs = (project.targetLanguages as string[]) || [];
   if (!langs.includes(targetLanguage)) {
@@ -264,17 +277,15 @@ async function saveTranslations(
         updatedAt: now,
       }))
     )
-    .onConflictDoUpdate({
-      target: [translations.stringId, translations.targetLanguage],
+    .onDuplicateKeyUpdate({
       set: {
-        translatedText: sql`excluded.translated_text`,
-        status: sql`excluded.status`,
-        modelVersion: sql`excluded.model_version`,
-        isReviewed: false,
-        updatedAt: now,
+        // Never overwrite a human-reviewed translation with machine output.
+        translatedText: sql`CASE WHEN ${translations.isReviewed} = 0 THEN values(translated_text) ELSE ${translations.translatedText} END`,
+        status: sql`CASE WHEN ${translations.isReviewed} = 0 THEN values(status) ELSE ${translations.status} END`,
+        modelVersion: sql`CASE WHEN ${translations.isReviewed} = 0 THEN values(model_version) ELSE ${translations.modelVersion} END`,
+        isReviewed: sql`CASE WHEN ${translations.isReviewed} = 0 THEN false ELSE ${translations.isReviewed} END`,
+        updatedAt: sql`CASE WHEN ${translations.isReviewed} = 0 THEN ${now} ELSE ${translations.updatedAt} END`,
       },
-      // Never overwrite a human-reviewed translation with machine output.
-      setWhere: sql`${translations.isReviewed} = false`,
     });
 }
 

@@ -14,7 +14,7 @@ import {
 } from "./schema";
 import { hashPassword, hashSourceText } from "../lib/auth";
 import { translateBatch } from "../lib/engine-manager";
-import { eq } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 
 export async function seedDatabase() {
   console.log("🌱 Starting WebLingo database seeding...");
@@ -56,7 +56,7 @@ export async function seedDatabase() {
     await db
       .insert(supportedLanguages)
       .values(lang)
-      .onConflictDoUpdate({ target: supportedLanguages.code, set: lang });
+      .onDuplicateKeyUpdate({ target: supportedLanguages.code, set: lang });
   }
 
   // 2. Seed Default User
@@ -67,7 +67,7 @@ export async function seedDatabase() {
 
   let userId: number;
   if (!existingUser) {
-    const [newUser] = await db
+    const insertedUser = await db
       .insert(users)
       .values({
         email: demoEmail,
@@ -75,7 +75,10 @@ export async function seedDatabase() {
         fullName: "Demo Administrator",
         role: "owner",
       })
-      .returning();
+      .$returningId();
+    const [newUser] = insertedUser.length
+      ? await db.select().from(users).where(eq(users.id, insertedUser[0].id))
+      : await db.select().from(users).where(eq(users.email, demoEmail));
     userId = newUser.id;
   } else {
     userId = existingUser.id;
@@ -83,7 +86,7 @@ export async function seedDatabase() {
 
   // 3. Seed Demo Project
   const demoProjectApiKey = "wl_live_demo_key_77889900aabbccdd";
-  const [demoProj] = await db
+  await db
     .insert(projects)
     .values({
       userId,
@@ -94,17 +97,19 @@ export async function seedDatabase() {
       isAutoPublish: true, // Auto-publish for immediate interactive demo responsiveness
       apiKey: demoProjectApiKey,
     })
-    .onConflictDoUpdate({
-      target: projects.apiKey,
+    .onDuplicateKeyUpdate({
       set: {
         name: "Apex Global Technology",
         baseUrl: "https://demo.weblingo.local",
         targetLanguages: ["es", "ar", "ur", "fr", "de"],
         isAutoPublish: true,
       },
-    })
-    .returning();
+    });
 
+  const [demoProj] = await db
+    .select()
+    .from(projects)
+    .where(eq(projects.apiKey, demoProjectApiKey));
   const projectId = demoProj.id;
 
   // 4. Seed Domains
@@ -117,7 +122,7 @@ export async function seedDatabase() {
         domain,
         isVerified: true,
       })
-      .onConflictDoNothing();
+      .onDuplicateKeyUpdate({ set: { id: sql`id` } });
   }
 
   // 5. Seed Installation Token
@@ -129,7 +134,7 @@ export async function seedDatabase() {
       domainWhitelist: domainsToSeed,
       isActive: true,
     })
-    .onConflictDoNothing();
+    .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 
   // 6. Seed Demo Pages
   const pagesList = [
@@ -141,7 +146,7 @@ export async function seedDatabase() {
 
   const pageMap = new Map<string, number>();
   for (const p of pagesList) {
-    const [pageRow] = await db
+    await db
       .insert(pages)
       .values({
         projectId,
@@ -152,11 +157,14 @@ export async function seedDatabase() {
         stringCount: p.stringCount,
         lastExtractedAt: new Date(),
       })
-      .onConflictDoUpdate({
-        target: [pages.projectId, pages.urlPath],
+      .onDuplicateKeyUpdate({
         set: { title: p.title, extractionStatus: p.extractionStatus },
-      })
-      .returning();
+      });
+
+    const [pageRow] = await db
+      .select()
+      .from(pages)
+      .where(and(eq(pages.projectId, projectId), eq(pages.urlPath, p.urlPath)));
     pageMap.set(p.urlPath, pageRow.id);
   }
 
@@ -182,7 +190,7 @@ export async function seedDatabase() {
   const stringMap = new Map<string, number>();
   for (const s of sampleStrings) {
     const hash = hashSourceText(s.text);
-    const [strRow] = await db
+    await db
       .insert(sourceStrings)
       .values({
         projectId,
@@ -191,11 +199,14 @@ export async function seedDatabase() {
         wordCount: s.text.split(/\s+/).length,
         contextHint: s.hint,
       })
-      .onConflictDoUpdate({
-        target: [sourceStrings.projectId, sourceStrings.contentHash],
+      .onDuplicateKeyUpdate({
         set: { contextHint: s.hint },
-      })
-      .returning();
+      });
+
+    const [strRow] = await db
+      .select()
+      .from(sourceStrings)
+      .where(and(eq(sourceStrings.projectId, projectId), eq(sourceStrings.contentHash, hash)));
     stringMap.set(s.text, strRow.id);
   }
 
@@ -213,7 +224,7 @@ export async function seedDatabase() {
             domSelector: s.hint,
             occurrenceIndex: 0,
           })
-          .onConflictDoNothing();
+          .onDuplicateKeyUpdate({ set: { id: sql`id` } });
       }
     }
   }
@@ -303,8 +314,7 @@ export async function seedDatabase() {
           reviewedBy: userId,
           reviewedAt: new Date(),
         })
-        .onConflictDoUpdate({
-          target: [translations.stringId, translations.targetLanguage],
+        .onDuplicateKeyUpdate({
           set: {
             translatedText: t.trans,
             status: t.status,
@@ -334,8 +344,7 @@ export async function seedDatabase() {
             reviewedBy: userId,
             reviewedAt: new Date(),
           })
-          .onConflictDoUpdate({
-            target: [translations.stringId, translations.targetLanguage],
+          .onDuplicateKeyUpdate({
             set: {
               translatedText: tr.translated,
               status: "approved",
@@ -357,7 +366,7 @@ export async function seedDatabase() {
       translatedChars: 9140,
       widgetRequests: 142,
     })
-    .onConflictDoNothing();
+    .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 
   await db
     .insert(auditEvents)
@@ -368,7 +377,7 @@ export async function seedDatabase() {
       details: { message: "Seeded complete vocabulary for live client website simulation" },
       ipAddress: "127.0.0.1",
     })
-    .onConflictDoNothing();
+    .onDuplicateKeyUpdate({ set: { id: sql`id` } });
 
   console.log("🎉 Database seeding complete!");
 }

@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
     const pId = Number(projectId);
 
-    const [saved] = await db
+    await db
       .insert(glossaryEntries)
       .values({
         projectId: pId,
@@ -51,14 +51,25 @@ export async function POST(request: Request) {
         targetLanguage: targetLanguage.toLowerCase().trim(),
         notes: notes ? notes.trim() : null,
       })
-      .onConflictDoUpdate({
-        target: [glossaryEntries.projectId, glossaryEntries.sourceTerm, glossaryEntries.targetLanguage],
+      .onDuplicateKeyUpdate({
         set: {
           targetTerm: targetTerm.trim(),
           notes: notes ? notes.trim() : null,
         },
       })
-      .returning();
+      .execute();
+
+    const [saved] = await db
+      .select()
+      .from(glossaryEntries)
+      .where(
+        and(
+          eq(glossaryEntries.projectId, pId),
+          eq(glossaryEntries.sourceTerm, sourceTerm.trim()),
+          eq(glossaryEntries.targetLanguage, targetLanguage.toLowerCase().trim())
+        )
+      )
+      .limit(1);
 
     await db.insert(auditEvents).values({
       projectId: pId,

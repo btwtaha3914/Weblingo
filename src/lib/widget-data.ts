@@ -24,22 +24,27 @@ export async function findProjectByKey(key: string) {
   return (await db.query.projects.findFirst({ where: eq(projects.apiKey, key) })) ?? null;
 }
 
-export async function getWidgetConfig(project: { id: number; name: string; sourceLanguage: string }) {
+export async function getWidgetConfig(project: { id: number; name: string; sourceLanguage: string; targetLanguages?: string[] }) {
+  const allowed = new Set((project.targetLanguages as string[] | undefined) || []);
   const rows = await db
     .select({
       lang: translations.targetLanguage,
-      n: sql<number>`count(*)::int`,
-      v: sql<string>`floor(extract(epoch from max(${translations.updatedAt})))::bigint::text`,
+      n: sql<number>`count(*)`,
+      v: sql<string>`cast(unix_timestamp(max(${translations.updatedAt})) as char)`,
     })
     .from(translations)
     .innerJoin(sourceStrings, eq(sourceStrings.id, translations.stringId))
     .where(and(eq(sourceStrings.projectId, project.id), eq(translations.status, "approved")))
     .groupBy(translations.targetLanguage);
 
+  const filteredRows = allowed.size
+    ? rows.filter((row: { lang: string }) => allowed.has(row.lang))
+    : rows;
+
   const source = languageInfo(project.sourceLanguage);
   const languages = [
     { ...source, code: project.sourceLanguage, count: null as number | null, version: null as string | null },
-    ...rows
+    ...filteredRows
       .filter((r: { lang: string; n: number }) => r.n > 0 && r.lang !== project.sourceLanguage)
       .map((r: { lang: string; n: number; v: string }) => ({
         ...languageInfo(r.lang),

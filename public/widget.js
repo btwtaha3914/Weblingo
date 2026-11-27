@@ -762,6 +762,15 @@
 
   function safeColor(c) { return /^#[0-9a-f]{3,8}$|^rgb|^hsl|^[a-z]+$/i.test(c) ? c : "#2563eb"; }
 
+  var LANGUAGE_FLAGS = {
+    en: "🇺🇸", es: "🇪🇸", fr: "🇫🇷", de: "🇩🇪", ar: "🇸🇦", ur: "🇵🇰", zh: "🇨🇳", "zh-tw": "🇹🇼",
+    it: "🇮🇹", pt: "🇵🇹", "pt-br": "🇧🇷", ru: "🇷🇺", ja: "🇯🇵", ko: "🇰🇷", hi: "🇮🇳", bn: "🇧🇩",
+    tr: "🇹🇷", nl: "🇳🇱", pl: "🇵🇱", sv: "🇸🇪", da: "🇩🇰", nb: "🇳🇴", fi: "🇫🇮", he: "🇮🇱",
+    fa: "🇮🇷", id: "🇮🇩", ms: "🇲🇾", th: "🇹🇭", vi: "🇻🇳", uk: "🇺🇦", el: "🇬🇷", cs: "🇨🇿",
+    ro: "🇷🇴", hu: "🇭🇺", bg: "🇧🇬", sk: "🇸🇰", sw: "🇰🇪", tl: "🇵🇭", az: "🇦🇿", ca: "🇪🇸"
+  };
+  function flagFor(code) { return LANGUAGE_FLAGS[String(code || "").toLowerCase()] || "🌐"; }
+
   function buildUI(languages) {
     var host = document.createElement("div");
     host.id = ROOT_ID;
@@ -825,6 +834,7 @@
       o.setAttribute("aria-selected", "false");
       o.setAttribute("tabindex", "-1");
       o.setAttribute("lang", l.code);
+      var flag = document.createElement("span"); flag.className = "flag"; flag.textContent = flagFor(l.code); flag.style.fontSize = "16px";
       var code = document.createElement("span"); code.className = "code"; code.textContent = l.code;
       var names = document.createElement("span"); names.className = "names";
       var nat = document.createElement("span"); nat.className = "native"; nat.textContent = l.nativeName || l.name;
@@ -832,7 +842,7 @@
       var en = document.createElement("span"); en.className = "en"; en.textContent = l.name;
       names.appendChild(nat); if (l.nativeName && l.nativeName !== l.name) names.appendChild(en);
       var check = document.createElement("span"); check.className = "check"; check.textContent = "✓";
-      o.appendChild(code); o.appendChild(names); o.appendChild(check);
+      o.insertBefore(flag, code); o.appendChild(code); o.appendChild(names); o.appendChild(check);
       o.addEventListener("click", function () { choose(idx); });
       menu.appendChild(o);
       options.push({ el: o, lang: l });
@@ -891,7 +901,7 @@
         o.el.setAttribute("aria-selected", sel ? "true" : "false");
         if (sel) found = o.lang;
       });
-      label.textContent = found ? (found.nativeName || found.name) : code.toUpperCase();
+      label.textContent = found ? (flagFor(found.code) + " " + (found.nativeName || found.name)) : (flagFor(code) + " " + code.toUpperCase());
       button.setAttribute("aria-label", "Language: " + (found ? found.name : code) + ". Change language");
     };
     ui.setBusy = function (busy) { wrap.classList.toggle("busy", !!busy); button.setAttribute("aria-busy", busy ? "true" : "false"); };

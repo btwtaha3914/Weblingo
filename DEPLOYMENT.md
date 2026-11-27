@@ -24,12 +24,17 @@ See [LIBRETRANSLATE_DEPLOY.md](LIBRETRANSLATE_DEPLOY.md) for installation.
 
 ## 2. Database
 
-Any internet-reachable PostgreSQL works; Neon's free tier is enough. Create the
+Any internet-reachable MySQL works; Hostinger's MySQL is supported. Create the
 tables once from your machine:
 
 ```bash
-DATABASE_URL="postgresql://..." npm run db:push
+DATABASE_URL="mysql://user:pass@host:3306/weblingo" npm run db:push
 ```
+
+For Hostinger, create the database and user in hPanel, then use the provided
+host (usually `localhost` from within Hostinger, or the remote MySQL host) and
+port 3306. If remote access is required, enable it in hPanel and whitelist
+your IP.
 
 ## 3. Netlify
 
@@ -38,7 +43,7 @@ DATABASE_URL="postgresql://..." npm run db:push
 
    | Variable | Example | Required |
    | --- | --- | --- |
-   | `DATABASE_URL` | `postgresql://user:pass@ep-x.neon.tech/weblingo?sslmode=require` | yes |
+   | `DATABASE_URL` | `mysql://user:pass@host:3306/weblingo` | yes |
    | `JWT_SECRET` | 64 random hex chars | yes |
    | `LIBRETRANSLATE_URL` | `http://117.102.7.15:8089` | yes |
    | `NEXT_PUBLIC_APP_URL` | `https://weblingo.netlify.app` | recommended |

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { pages, pageStrings, projects, sourceStrings } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { isWidgetOriginAllowed, withWidgetCors } from "@/lib/access";
 import { hashSourceText } from "@/lib/auth";
 import { isMeaningfulText, normalizeSkeleton, skeletonToPlainText } from "@/lib/segments";
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     if (!origin.ok) return withWidgetCors(NextResponse.json({ error: "Origin not allowed." }, { status: 403 }));
 
     const [{ n }] = await db
-      .select({ n: sql<number>`count(*)::int` })
+      .select({ n: sql<number>`count(*)` })
       .from(sourceStrings)
       .where(eq(sourceStrings.projectId, project.id));
     if (n >= MAX_STRINGS_PER_PROJECT) {
@@ -64,19 +64,38 @@ export async function POST(request: Request) {
     if (!strings.length) return withWidgetCors(NextResponse.json({ ok: true, stored: 0 }));
 
     const unique = [...new Map(strings.map((s) => [hashSourceText(s), s])).entries()];
-    const inserted = await db
-      .insert(sourceStrings)
-      .values(
-        unique.map(([hash, s]) => ({
-          projectId: project.id,
-          contentHash: hash,
-          sourceText: s,
-          wordCount: skeletonToPlainText(s).split(/\s+/).filter(Boolean).length,
-          contextHint: "widget",
-        }))
-      )
-      .onConflictDoNothing()
-      .returning({ id: sourceStrings.id });
+    const hashes = unique.map(([hash]) => hash);
+
+    const existing = hashes.length
+      ? await db
+          .select({ contentHash: sourceStrings.contentHash })
+          .from(sourceStrings)
+          .where(and(eq(sourceStrings.projectId, project.id), inArray(sourceStrings.contentHash, hashes)))
+      : [];
+    const existingSet = new Set(existing.map((r: { contentHash: string }) => r.contentHash));
+    const newEntries = unique.filter(([hash]) => !existingSet.has(hash));
+
+    if (newEntries.length) {
+      await db
+        .insert(sourceStrings)
+        .values(
+          newEntries.map(([hash, s]) => ({
+            projectId: project.id,
+            contentHash: hash,
+            sourceText: s,
+            wordCount: skeletonToPlainText(s).split(/\s+/).filter(Boolean).length,
+            contextHint: "widget",
+          }))
+        )
+        .onDuplicateKeyUpdate({ set: { id: sql`id` } });
+    }
+
+    const inserted = newEntries.length
+      ? await db
+          .select({ id: sourceStrings.id })
+          .from(sourceStrings)
+          .where(and(eq(sourceStrings.projectId, project.id), inArray(sourceStrings.contentHash, newEntries.map(([h]) => h))))
+      : [];
 
     // Attach to the page the visitor was on (only for the reporting origin's own URL).
     let pageUrl: URL | null = null;
@@ -90,9 +109,14 @@ export async function POST(request: Request) {
       const [page] = await db
         .insert(pages)
         .values({ projectId: project.id, urlPath, title: pageUrl.pathname, extractionStatus: "widget" })
-        .onConflictDoUpdate({ target: [pages.projectId, pages.urlPath], set: { updatedAt: new Date() } })
-        .returning({ id: pages.id });
-      await db.insert(pageStrings).values(inserted.map((r: { id: number }) => ({ pageId: page.id, stringId: r.id })));
+        .onDuplicateKeyUpdate({ set: { updatedAt: new Date() } })
+        .execute();
+      // fetch page id
+      const [pageRow] = await db
+        .select({ id: pages.id })
+        .from(pages)
+        .where(and(eq(pages.projectId, project.id), eq(pages.urlPath, urlPath)));
+      await db.insert(pageStrings).values(inserted.map((r: { id: number }) => ({ pageId: pageRow.id, stringId: r.id }))).onDuplicateKeyUpdate({ set: { id: sql`id` } });
     }
 
     return withWidgetCors(NextResponse.json({ ok: true, stored: inserted.length }));

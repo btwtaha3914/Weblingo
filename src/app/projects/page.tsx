@@ -12,28 +12,39 @@ import { ProjectDeleteButton } from "@/components/ProjectDeleteButton";
 export const dynamic = "force-dynamic";
 
 export default async function ProjectsPage() {
-  const allProjects = await db
-    .select()
-    .from(projects)
-    .orderBy(desc(projects.createdAt));
+  let allProjects: any[] = [];
+  try {
+    allProjects = await db
+      .select()
+      .from(projects)
+      .orderBy(desc(projects.createdAt));
+  } catch (err) {
+    console.error("[projects] database unavailable:", err);
+  }
 
   // Compute page and string counts for each project
   const projectStats = await Promise.all(
-    allProjects.map(async (p: { id: number; name: string; baseUrl: string; targetLanguages: string[] }) => {
-      const [pagesCount] = await db
-        .select({ count: sql<number>`count(*)` })
-        .from(pages)
-        .where(eq(pages.projectId, p.id));
-
-      const [stringsCount] = await db
-        .select({ count: sql<number>`count(*)` })
-        .from(sourceStrings)
-        .where(eq(sourceStrings.projectId, p.id));
-
+    allProjects.map(async (p: any) => {
+      let pagesCount = 0;
+      let stringsCount = 0;
+      try {
+        const [pc] = await db
+          .select({ count: sql<number>`count(*)` })
+          .from(pages)
+          .where(eq(pages.projectId, p.id));
+        pagesCount = pc?.count || 0;
+        const [sc] = await db
+          .select({ count: sql<number>`count(*)` })
+          .from(sourceStrings)
+          .where(eq(sourceStrings.projectId, p.id));
+        stringsCount = sc?.count || 0;
+      } catch (err) {
+        console.error("[projects] stats unavailable:", err);
+      }
       return {
         ...p,
-        pagesCount: pagesCount?.count || 0,
-        stringsCount: stringsCount?.count || 0,
+        pagesCount,
+        stringsCount,
       };
     })
   );

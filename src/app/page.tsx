@@ -12,10 +12,28 @@ import { WidgetEmbedModal } from "@/components/WidgetEmbedModal";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [overview, projectsList] = await Promise.all([
-    getDashboardOverview(),
-    getProjectList(),
-  ]);
+  let overview: Awaited<ReturnType<typeof getDashboardOverview>> | null = null;
+  let projectsList: Awaited<ReturnType<typeof getProjectList>> = [];
+  try {
+    [overview, projectsList] = await Promise.all([
+      getDashboardOverview(),
+      getProjectList(),
+    ]);
+  } catch (err) {
+    console.error("[home] database unavailable:", err);
+  }
+  overview = overview ?? {
+    totalProjects: 0,
+    totalPages: 0,
+    totalStrings: 0,
+    approvedTranslations: 0,
+    draftTranslations: 0,
+    untranslatedStrings: 0,
+    progressPercent: 0,
+    languages: [],
+    recentProjects: [],
+    recentAudits: [],
+  };
 
   const activeProject = projectsList[0];
 

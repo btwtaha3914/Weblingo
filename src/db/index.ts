@@ -5,7 +5,6 @@ import * as schema from "./schema";
 // Allow standalone scripts (tsx) to load .env when running outside Next.js
 if (!process.env.DATABASE_URL) {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("dotenv").config({ path: ".env" });
   } catch {
     // dotenv not available; rely on environment
@@ -17,7 +16,6 @@ const databaseUrl = process.env.DATABASE_URL;
 // Build-time fallback: when DATABASE_URL is missing (e.g. Netlify build),
 // export a mock db that returns empty results so the build succeeds.
 // At runtime, DATABASE_URL must be set or queries will fail.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let db: any;
 let pool: any;
 

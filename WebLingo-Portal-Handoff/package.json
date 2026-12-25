@@ -1,0 +1,19 @@
+{
+  "name": "weblingo-translator",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Website translation tool: PHP + MySQL server, Node.js command-line client.",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "weblingo": "cli/weblingo.mjs"
+  },
+  "scripts": {
+    "cli": "node cli/weblingo.mjs",
+    "test": "node cli/smoke-test.mjs",
+    "check": "node --check widget.js && node --check assets/tool.js && node --check cli/weblingo.mjs && node --check cli/smoke-test.mjs",
+    "package": "node cli/package.mjs"
+  }
+}

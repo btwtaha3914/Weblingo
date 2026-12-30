@@ -7,6 +7,7 @@ require_once __DIR__ . '/Languages.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/Response.php';
 require_once __DIR__ . '/Database.php';
+require_once __DIR__ . '/PostgresSql.php';
 require_once __DIR__ . '/Auth.php';
 require_once __DIR__ . '/Segments.php';
 require_once __DIR__ . '/TranslationEngine.php';
@@ -38,7 +39,7 @@ if (session_status() === PHP_SESSION_NONE) {
     ));
     // PHP session cookie is separate from the signed WebLingo auth token.
     session_name('weblingo_tool');
-    if (getenv('VERCEL') && getenv('DB_HOST')) {
+    if (getenv('VERCEL') && (DATABASE_URL !== '' || getenv('DB_HOST'))) {
         require_once __DIR__ . '/DatabaseSession.php';
         DatabaseSession::register();
     }

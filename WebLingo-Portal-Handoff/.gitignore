@@ -4,6 +4,7 @@ config.local.php
 # Database exports with real websites; schema.sql stays
 sql/*.sql
 !sql/schema.sql
+!sql/schema-postgres.sql
 uploads/*
 !uploads/.htaccess
 node_modules/

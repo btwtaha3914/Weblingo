@@ -110,14 +110,19 @@ signing in at `/login`.
 - **IP allow-list:** in `.htaccess`, deny everything except your office IP,
   but leave `widget.js` and `api/widget/` open. This also hides the website.
 
-## Vercel
+## Vercel and Supabase
 
 `vercel.json` runs the same code on Vercel with the community PHP runtime. The
-home page and the guide work without any settings. The tool also needs a MySQL
-database that Vercel can reach. In **Vercel → Project → Settings → Environment
-Variables**, set `TOOL_USERNAME`, `TOOL_PASSWORD`, `DB_HOST`, `DB_PORT`,
-`DB_NAME`, `DB_USER` and `DB_PASS`, then deploy again. Uploaded replacement
-images are not kept on Vercel; use cPanel if you need them.
+tool there keeps its data in Supabase (PostgreSQL); XAMPP and cPanel keep using
+MySQL. To connect them, run this on the computer that has the websites:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File cli/setup-supabase.ps1
+```
+
+It copies the websites to an empty Supabase project and saves `DATABASE_URL`,
+`TOOL_USERNAME` and `TOOL_PASSWORD` in Vercel. Then deploy again. Uploaded
+replacement images are not kept on Vercel; use cPanel if you need them.
 
 ## Node.js on cPanel (optional)
 

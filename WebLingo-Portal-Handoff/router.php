@@ -13,4 +13,6 @@ $file = __DIR__ . str_replace('/', DIRECTORY_SEPARATOR, $path);
 if ($path !== '/' && is_file($file)) {
     return false;
 }
+// PHP would otherwise pick api/index.php (the Vercel entry) for /api/... addresses.
+$_SERVER['SCRIPT_NAME'] = '/index.php';
 require __DIR__ . '/index.php';

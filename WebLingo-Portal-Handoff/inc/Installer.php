@@ -14,6 +14,13 @@ class Installer
         }
         $done = true;
         $pdo = $pdo ?: Database::pdo();
+        if (Database::isPostgres()) {
+            // tool_sessions is the last table in the file.
+            if ($pdo->query("SELECT to_regclass('tool_sessions')")->fetchColumn() === null) {
+                $pdo->exec(file_get_contents(__DIR__ . '/../sql/schema-postgres.sql'));
+            }
+            return;
+        }
         $hasProjects = (bool) $pdo->query("SHOW TABLES LIKE 'projects'")->fetchColumn();
         $hasBuilds = (bool) $pdo->query("SHOW TABLES LIKE 'script_builds'")->fetchColumn();
         $hasImages = (bool) $pdo->query("SHOW TABLES LIKE 'image_overrides'")->fetchColumn();

@@ -5,8 +5,39 @@ class Database
     private static $instance = null;
     private $pdo;
 
+    public static function isPostgres()
+    {
+        return DATABASE_URL !== '';
+    }
+
+    private static function connectPostgres()
+    {
+        $u = parse_url(DATABASE_URL);
+        if (!$u || empty($u['host']) || !isset($u['user'], $u['pass'])) {
+            throw new RuntimeException('DATABASE_URL is not a complete postgresql:// address.');
+        }
+        $local = in_array($u['host'], array('127.0.0.1', 'localhost'), true);
+        return new PDO(
+            'pgsql:host=' . $u['host'] . ';port=' . ($u['port'] ?? 5432) . ';dbname=' . rawurldecode(ltrim($u['path'] ?? '/postgres', '/'))
+                . ';sslmode=' . ($local ? 'prefer' : 'require') . ';connect_timeout=10',
+            rawurldecode($u['user']),
+            rawurldecode($u['pass']),
+            array(
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES => false,
+                // Supabase's transaction pooler does not keep prepared statements.
+                PDO::PGSQL_ATTR_DISABLE_PREPARES => true,
+            )
+        );
+    }
+
     private function __construct()
     {
+        if (self::isPostgres()) {
+            $this->pdo = self::connectPostgres();
+            return;
+        }
         $dsn = 'mysql:host=' . DB_HOST . ';port=' . DB_PORT . ';dbname=' . DB_NAME . ';charset=' . DB_CHARSET;
         $options = array(
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -66,6 +97,9 @@ class Database
 
     public static function unavailableMessage($error)
     {
+        if (self::isPostgres()) {
+            return 'Could not use the Supabase database. Check DATABASE_URL, and that the Supabase project is not paused.';
+        }
         if ($error instanceof PDOException) {
             $code = (int) ($error->errorInfo[1] ?? 0);
             if ($code === 1049) {
@@ -83,8 +117,15 @@ class Database
 
     public static function query($sql, $params = array())
     {
+        $params = array_values($params);
+        if (self::isPostgres()) {
+            $sql = PostgresSql::translate($sql);
+            foreach ($params as $i => $value) {
+                if (is_string($value)) $params[$i] = str_replace("\0", '', $value); // not allowed in PostgreSQL text
+            }
+        }
         $stmt = self::pdo()->prepare($sql);
-        $stmt->execute(array_values($params));
+        $stmt->execute($params);
         return $stmt;
     }
 
@@ -107,6 +148,9 @@ class Database
 
     public static function insert($sql, $params = array())
     {
+        if (self::isPostgres()) {
+            return self::query($sql . ' RETURNING id', $params)->fetchColumn();
+        }
         self::query($sql, $params);
         return self::pdo()->lastInsertId();
     }

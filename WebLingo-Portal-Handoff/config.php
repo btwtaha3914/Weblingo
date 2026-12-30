@@ -23,7 +23,7 @@ if (is_file(__DIR__ . '/config.local.php')) {
 
 // No config.local.php and no environment settings yet: the first visit shows
 // the Setup page, which tests the details and writes config.local.php.
-define('SETUP_NEEDED', !is_file(__DIR__ . '/config.local.php') && getenv('DB_NAME') === false);
+define('SETUP_NEEDED', !is_file(__DIR__ . '/config.local.php') && getenv('DB_NAME') === false && getenv('DATABASE_URL') === false);
 
 function cfg($name, $default = '')
 {
@@ -48,6 +48,9 @@ define('DB_NAME', cfg('DB_NAME', 'weblingo'));
 define('DB_USER', cfg('DB_USER', 'root'));
 define('DB_PASS', (string) cfg('DB_PASS', ''));
 define('DB_CHARSET', 'utf8mb4');
+// Supabase or another PostgreSQL server: postgresql://user:password@host:port/db
+// When set, it is used instead of the MySQL settings above.
+define('DATABASE_URL', trim((string) cfg('DATABASE_URL', '')));
 
 // --- Tool ------------------------------------------------------------------
 // Public address of this tool, e.g. https://translate.yourcompany.com

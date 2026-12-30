@@ -139,9 +139,9 @@ class Repository
         $strings = (int) Database::scalar('SELECT COUNT(*) FROM source_strings s WHERE s.project_id = ?' . $only, array($id));
         $rows = Database::all(
             "SELECT t.target_language AS lang,
-                    SUM(t.status = 'approved') AS approved,
-                    SUM(t.status = 'draft') AS draft,
-                    SUM(t.status = 'failed') AS failed
+                    SUM(CASE WHEN t.status = 'approved' THEN 1 ELSE 0 END) AS approved,
+                    SUM(CASE WHEN t.status = 'draft' THEN 1 ELSE 0 END) AS draft,
+                    SUM(CASE WHEN t.status = 'failed' THEN 1 ELSE 0 END) AS failed
              FROM translations t INNER JOIN source_strings s ON s.id = t.string_id
              WHERE s.project_id = ?$only GROUP BY t.target_language",
             array($id)

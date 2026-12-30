@@ -15,6 +15,7 @@ class Setup
             'DB_NAME' => '',
             'DB_USER' => '',
             'DB_PASS' => '',
+            'TOOL_USERNAME' => 'admin',
             'TOOL_PASSWORD' => '',
             'LIBRETRANSLATE_URL' => LIBRETRANSLATE_URL,
             'LIBRETRANSLATE_API_KEY' => '',
@@ -37,6 +38,9 @@ class Setup
             $values['LIBRETRANSLATE_URL'] = rtrim($values['LIBRETRANSLATE_URL'], '/');
             if ($values['DB_NAME'] === '' || $values['DB_USER'] === '') {
                 $errors[] = 'Enter the database name and user.';
+            }
+            if ($values['TOOL_USERNAME'] === '') {
+                $errors[] = 'Choose a login name for the tool.';
             }
             if (strlen($values['TOOL_PASSWORD']) < 8) {
                 $errors[] = 'Choose a tool password of at least 8 characters.';
@@ -80,6 +84,7 @@ class Setup
                     'DB_USER' => $values['DB_USER'],
                     'DB_PASS' => $values['DB_PASS'],
                     'APP_URL' => $values['APP_URL'],
+                    'TOOL_USERNAME' => $values['TOOL_USERNAME'],
                     'TOOL_PASSWORD' => $values['TOOL_PASSWORD'],
                     'LIBRETRANSLATE_URL' => $values['LIBRETRANSLATE_URL'],
                     'LIBRETRANSLATE_API_KEY' => $values['LIBRETRANSLATE_API_KEY'],
@@ -97,7 +102,7 @@ class Setup
                 } else {
                     @chmod($file, 0640);
                     // The password just chosen also unlocks this browser.
-                    $_SESSION['tool_unlocked'] = hash('sha256', $values['TOOL_PASSWORD']);
+                    $_SESSION['tool_unlocked'] = Auth::sessionMark($values['TOOL_USERNAME'], $values['TOOL_PASSWORD']);
                 }
             }
         }

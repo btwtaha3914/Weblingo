@@ -71,7 +71,7 @@ widget.js                   the language switcher that runs on websites
 assets/flags/               flag images (flag-icons, MIT)
 uploads/                    translated images uploaded per language (must be writable)
 assets/tool.css, tool.js    the tool screen
-views/                      tool, preview page, password screen
+views/                      website (home, guide, sign in), tool, preview page
 inc/                        PHP classes (API, extractor, translation engine, scripts)
 sql/schema.sql              MySQL schema (also created automatically on first visit)
 sql/weblingo.sql            full database export with all websites (phpMyAdmin > Import)
@@ -86,7 +86,7 @@ Requirements: PHP 8 with `pdo_mysql`, `curl`, `dom`, `mbstring`; MySQL; Node 18+
 
 ```bash
 cp config.local.example.php config.local.php   # set DB_* and LIBRETRANSLATE_URL
-php -S 127.0.0.1:8080 router.php               # the tool: http://127.0.0.1:8080
+php -S 127.0.0.1:8080 router.php               # website: http://127.0.0.1:8080, tool: /tool
 ```
 
 Tables are created on the first visit. To translate the bundled demo site,
@@ -124,8 +124,8 @@ node cli/weblingo.mjs check 3
 npm test -- --server https://translate.yourcompany.com     # read-only smoke test
 ```
 
-Set `WEBLINGO_SERVER` to skip `--server`. If the tool has a password, set
-`WEBLINGO_PASSWORD` too.
+Set `WEBLINGO_SERVER` to skip `--server`. Set `WEBLINGO_PASSWORD` to
+the tool password too.
 
 ## Deploy to cPanel
 

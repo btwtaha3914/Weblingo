@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": {
+    "api/index.php": { "runtime": "vercel-php@0.7.4", "maxDuration": 60 }
+  },
+  "routes": [
+    {
+      "src": "/widget\\.js",
+      "headers": { "Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=3600" },
+      "dest": "/widget.js"
+    },
+    {
+      "src": "/assets/(.*)",
+      "headers": { "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" },
+      "dest": "/assets/$1"
+    },
+    {
+      "src": "/(.*)",
+      "headers": { "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "strict-origin-when-cross-origin" },
+      "dest": "/api/index.php"
+    }
+  ]
+}

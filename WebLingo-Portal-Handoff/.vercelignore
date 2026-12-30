@@ -1,0 +1,7 @@
+config.local.php
+.env*
+sql/weblingo*.sql
+cli
+*.md
+assets/Gemini_Generated_Image_*.png
+uploads

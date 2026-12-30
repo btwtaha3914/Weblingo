@@ -6,9 +6,9 @@
   --muted: #64748b;
   --line: #e2e8f0;
   --soft: #f1f5f9;
-  --brand: #4f46e5;
+  --brand: #1d3a8a;
   --brand-ink: #ffffff;
-  --brand-soft: #eef2ff;
+  --brand-soft: #e9f0fa;
   --ok: #059669;
   --warn: #d97706;
   --bad: #dc2626;
@@ -20,7 +20,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0b1020; --panel: #121a2e; --ink: #e5e7eb; --muted: #94a3b8; --line: #243049;
-    --soft: #18223a; --brand: #818cf8; --brand-ink: #0b1020; --brand-soft: #1e2547;
+    --soft: #18223a; --brand: #8fb0ff; --brand-ink: #0b1020; --brand-soft: #1b2b55;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
     color-scheme: dark;
   }
@@ -61,6 +61,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .main { padding: 24px clamp(16px, 3vw, 40px) 60px; max-width: 1280px; width: 100%; margin:auto; }
 
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; padding: 2px 4px 8px; }
+.brand img { display: block; }
 .brand small { font-weight: 600; color: var(--muted); }
 .brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--brand); color: var(--brand-ink); font-weight: 800; }
 .brand-lg { font-size: 20px; margin-bottom: 6px; }

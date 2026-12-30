@@ -56,9 +56,13 @@ define('APP_URL', rtrim((string) cfg('APP_URL', ''), '/'));
 define('APP_NAME', 'WebLingo Translator');
 define('APP_ENV', cfg('APP_ENV', 'production'));
 define('DEBUG', cfg_bool('APP_DEBUG', false));
-// Optional: protect the tool screen with one shared password. Empty = open.
-// The public widget files are never password protected.
+// The sign-in page (/login) asks for these before the tool (/tool) opens.
+// Without a password nobody can sign in; an empty TOOL_USERNAME asks for the
+// password only. The website and the widget files are always public.
+define('TOOL_USERNAME', trim((string) cfg('TOOL_USERNAME', '')));
 define('TOOL_PASSWORD', (string) cfg('TOOL_PASSWORD', ''));
+// Optional: shown on the website for people who need a login.
+define('CONTACT_EMAIL', trim((string) cfg('CONTACT_EMAIL', '')));
 
 // --- Translation engine (your LibreTranslate server) -----------------------
 define('LIBRETRANSLATE_URL', rtrim((string) cfg('LIBRETRANSLATE_URL', 'http://117.102.7.15:8089'), '/'));

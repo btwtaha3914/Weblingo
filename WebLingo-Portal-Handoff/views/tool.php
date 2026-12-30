@@ -7,7 +7,7 @@ $positions = array(
 ?>
 <div class="app" id="app">
     <aside class="sidebar" aria-label="Websites">
-        <div class="brand"><span class="brand-mark">W</span><span>WebLingo <small>Translator</small></span></div>
+        <a class="brand" href="<?= h(url('/')) ?>" title="WebLingo website"><picture><source media="(prefers-color-scheme: dark)" srcset="<?= h(url('/assets/brand/logo-white.svg')) ?>"><img src="<?= h(url('/assets/brand/logo.svg')) ?>" alt="WebLingo" width="136" height="34"></picture></a>
         <button class="btn btn-primary btn-block" type="button" id="newSite">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             New website
@@ -22,9 +22,8 @@ $positions = array(
         </button>
         <div class="sidebar-foot">
             <div class="status" id="engineStatus"><span class="dot"></span><span>Checking engine…</span></div>
-            <?php if (TOOL_PASSWORD !== ''): ?>
-                <a class="link-muted" href="<?= h(url('/lock')) ?>">Lock tool</a>
-            <?php endif; ?>
+            <a class="link-muted" href="<?= h(url('/guide')) ?>" target="_blank" rel="noopener">Guide</a>
+            <a class="link-muted" href="<?= h(url('/logout')) ?>">Sign out</a>
         </div>
     </aside>
 

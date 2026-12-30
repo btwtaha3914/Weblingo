@@ -3,7 +3,10 @@
 /**
  * WebLingo Translator: front controller.
  *
- *   /                       the tool (single screen)
+ *   /                       the website: home page
+ *   /guide                  the website: instructions
+ *   /login, /logout         sign in to the tool, sign out
+ *   /tool                   the tool (single screen, after signing in)
  *   /preview?site=ID        isolated website snapshot for button placement
  *   /download/{id}          standalone .js file for one website
  *   /api/...                JSON API used by the tool and the Node CLI
@@ -60,27 +63,46 @@ class App
 
     private static function handlePage($method, $path)
     {
-        if ($path === '/unlock' && $method === 'POST') {
-            if (!verify_csrf() || !Auth::unlock(isset($_POST['password']) ? $_POST['password'] : '')) {
-                $_SESSION['unlock_error'] = 'Wrong password.';
-            }
-            Response::redirect('/');
+        if ($path === '/login') {
+            self::pageLogin($method);
+            return;
         }
-        if ($path === '/lock') {
+        if ($path === '/logout' || $path === '/lock') {
             Auth::lock();
-            Response::redirect('/');
+            $_SESSION['login_notice'] = 'You are signed out.';
+            Response::redirect('/login');
         }
         if ($method !== 'GET' && $method !== 'HEAD') {
             self::renderError('Method not allowed.', 405);
         }
-        if (!Auth::toolUnlocked()) {
-            $error = isset($_SESSION['unlock_error']) ? $_SESSION['unlock_error'] : null;
-            unset($_SESSION['unlock_error']);
-            if ($path !== '/') {
-                http_response_code(401);
+        if ($path === '/' || $path === '') {
+            // Links from before the website existed: /?site=3 opened the tool.
+            if (isset($_GET['site']) && ctype_digit((string) $_GET['site'])) {
+                Response::redirect('/tool?site=' . $_GET['site']);
             }
-            View::render('unlock', array('title' => 'Sign in · ' . APP_NAME, 'error' => $error));
+            View::render('home', array(
+                'title' => 'WebLingo: translate your website',
+                'description' => 'WebLingo scans your website, translates it into the languages you choose, and adds a language button to it.',
+                'page' => 'home',
+                'languageCount' => count(Languages::catalog()) - 1,
+                'toolBase' => ScriptBuilder::toolBase(),
+            ), 'site');
             return;
+        }
+        if ($path === '/guide') {
+            View::render('guide', array(
+                'title' => 'Guide: how to translate a website with WebLingo',
+                'description' => 'Step by step: add a website, choose languages, translate, place the language button, test and install.',
+                'page' => 'guide',
+            ), 'site');
+            return;
+        }
+        if (!in_array($path, array('/tool', '/preview'), true) && !preg_match('#^/download/\d+$#', $path)) {
+            self::renderError('Page not found.', 404);
+        }
+        if (!Auth::toolUnlocked()) {
+            $site = isset($_GET['site']) && ctype_digit((string) $_GET['site']) ? '?site=' . $_GET['site'] : '';
+            Response::redirect('/login?next=' . rawurlencode($path . $site));
         }
         if ($path === '/preview') {
             $project = self::site((int) ($_GET['site'] ?? 0));
@@ -88,7 +110,7 @@ class App
             View::partial('preview', array('project' => $project));
             exit;
         }
-        if ($path === '/' || $path === '') {
+        if ($path === '/tool') {
             $dbError = null;
             try {
                 Installer::ensure();
@@ -119,6 +141,44 @@ class App
             exit;
         }
         self::renderError('Page not found.', 404);
+    }
+
+    private static function pageLogin($method)
+    {
+        $next = $_POST['next'] ?? ($_GET['next'] ?? '');
+        // Only pages of this tool, never another address.
+        if (!is_string($next) || !preg_match('#^/(tool|preview|download/\d+)(\?site=\d+)?$#D', $next)) {
+            $next = '/tool';
+        }
+        $error = null;
+        $username = isset($_POST['username']) && is_string($_POST['username']) ? trim($_POST['username']) : '';
+        if ($method === 'POST') {
+            $password = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
+            if (!verify_csrf()) {
+                $error = 'This page was open too long. Enter your password again.';
+            } elseif (Auth::unlock($username, $password)) {
+                Response::redirect($next);
+            } elseif (Auth::tooManyFailures()) {
+                http_response_code(429);
+                $error = 'Too many wrong passwords. Wait 15 minutes, then try again.';
+            } else {
+                http_response_code(401);
+                $error = TOOL_USERNAME === '' ? 'That password is not right. Try again.' : 'That login or password is not right. Try again.';
+            }
+        } elseif (Auth::toolUnlocked()) {
+            Response::redirect($next);
+        }
+        $notice = isset($_SESSION['login_notice']) ? $_SESSION['login_notice'] : null;
+        unset($_SESSION['login_notice']);
+        header('Cache-Control: no-store');
+        View::render('login', array(
+            'title' => 'Sign in to WebLingo',
+            'page' => 'login',
+            'next' => $next,
+            'username' => $username,
+            'error' => $error,
+            'notice' => $error ? null : $notice,
+        ), 'site');
     }
 
     private static function renderError($message, $status = 500)
@@ -251,7 +311,7 @@ class App
                 'latencyMs' => isset($engine['latency_ms']) ? $engine['latency_ms'] : null,
                 'error' => isset($engine['error']) ? $engine['error'] : null,
             ),
-            'toolLocked' => TOOL_PASSWORD !== '',
+            'toolLocked' => true,
         ), $ok ? 200 : 503);
     }
 

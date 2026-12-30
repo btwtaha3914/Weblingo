@@ -45,7 +45,8 @@ Open the tool address in a browser. On the first visit the **Setup page**
 appears. Enter:
 
 - **MySQL:** host (`localhost` on cPanel), port, database name, user, password
-- **Tool password:** what staff type to sign in (at least 8 characters)
+- **Tool login and password:** what staff type to sign in (password: at least
+  8 characters)
 - **Tool address:** filled in automatically, e.g. `https://translate.yourcompany.com`
 - **LibreTranslate address** (and API key if your server uses one)
 
@@ -94,17 +95,29 @@ node cli/smoke-test.mjs --server https://translate.yourcompany.com
 
 ## Access control (important)
 
-You chose **no login**. Anyone who knows the address can use the tool, add
-websites and change translations. Protect it in one of these ways:
+The website (`/` and `/guide`) is public. The tool (`/tool`) opens only after
+signing in at `/login`.
 
-- **Shared password:** set `'TOOL_PASSWORD' => 'something-long'` in
-  `config.local.php`. The widget files stay public, which they must be for
-  websites to load them.
+- **Shared login:** `TOOL_USERNAME` and `TOOL_PASSWORD` in `config.local.php`.
+  Everyone uses the same login and sees the same websites. Without a password
+  nobody can sign in. After 10 wrong passwords an address waits 15 minutes.
+  The widget files stay public, which they must be for websites to load them.
+- **Contact address:** set `CONTACT_EMAIL` to show it to people who need a
+  login.
 - **cPanel → Directory Privacy:** this also password-protects `widget.js` and
   the widget API, which **breaks the script on websites**. Don't use it unless
   you protect only a separate admin copy.
 - **IP allow-list:** in `.htaccess`, deny everything except your office IP,
-  but leave `widget.js` and `api/widget/` open.
+  but leave `widget.js` and `api/widget/` open. This also hides the website.
+
+## Vercel
+
+`vercel.json` runs the same code on Vercel with the community PHP runtime. The
+home page and the guide work without any settings. The tool also needs a MySQL
+database that Vercel can reach. In **Vercel → Project → Settings → Environment
+Variables**, set `TOOL_USERNAME`, `TOOL_PASSWORD`, `DB_HOST`, `DB_PORT`,
+`DB_NAME`, `DB_USER` and `DB_PASS`, then deploy again. Uploaded replacement
+images are not kept on Vercel; use cPanel if you need them.
 
 ## Node.js on cPanel (optional)
 

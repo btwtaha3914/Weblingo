@@ -1,0 +1,40 @@
+# WebLingo Translator: Apache / cPanel configuration
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Never serve source, config, SQL, Node CLI, docs or git files directly.
+    RewriteRule ^(inc|views|sql|cli|node_modules|\.git)(/|$) - [F,L]
+    RewriteRule ^(config\.php|config\.local\.php|config\.local\.example\.php|router\.php|package\.json|package-lock\.json|.*\.md|.*\.sh)$ - [F,L]
+
+    # Everything that is not a real file (widget.js, assets/...) goes to index.php.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    # The tool may only be framed by itself (button preview). widget.js is
+    # loaded by other websites and needs CORS instead.
+    <FilesMatch "^(?!widget\.js$).*">
+        Header always set X-Frame-Options "SAMEORIGIN"
+    </FilesMatch>
+    <Files "widget.js">
+        Header set Access-Control-Allow-Origin "*"
+        Header set Cache-Control "public, max-age=3600"
+    </Files>
+</IfModule>
+
+<IfModule mod_mime.c>
+    AddType application/javascript .js
+    AddType application/json .json
+    AddCharset utf-8 .js .css
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript application/json
+</IfModule>

@@ -1,0 +1,11 @@
+# Passwords
+config.local.php
+.env*
+# Database exports with real websites; schema.sql stays
+sql/*.sql
+!sql/schema.sql
+uploads/*
+!uploads/.htaccess
+node_modules/
+.vercel/
+*.log

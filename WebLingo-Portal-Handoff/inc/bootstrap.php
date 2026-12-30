@@ -38,6 +38,10 @@ if (session_status() === PHP_SESSION_NONE) {
     ));
     // PHP session cookie is separate from the signed WebLingo auth token.
     session_name('weblingo_tool');
+    if (getenv('VERCEL') && getenv('DB_HOST')) {
+        require_once __DIR__ . '/DatabaseSession.php';
+        DatabaseSession::register();
+    }
     session_start();
 }
 

@@ -3,12 +3,16 @@
 ## Quick start with XAMPP (Windows, 2 minutes)
 
 This package is already set up for XAMPP. There is no Setup page and no
-database form: the tool opens directly.
+database form: the website opens directly, and the tool opens after signing in.
 
 1. Extract the zip into `C:\xampp\htdocs\weblingo` (so that
    `C:\xampp\htdocs\weblingo\index.php` exists).
 2. In the XAMPP Control Panel, start **Apache** and **MySQL**.
-3. Open <http://localhost/weblingo/>.
+3. Open <http://localhost/weblingo/>. This is the WebLingo website, with the
+   instructions under **Guide**.
+4. Click **Sign in**. The login and password are `TOOL_USERNAME` and
+   `TOOL_PASSWORD` in `config.local.php`; change them there. Changing them signs
+   everybody out.
 
 **Database with all websites:** phpMyAdmin → Import → `sql/weblingo.sql` → Go.
 It creates the database `weblingo` with every saved website, page and
@@ -16,7 +20,7 @@ translation. Without importing, the tool creates an empty `weblingo`
 database by itself on the first visit.
 
 The settings are in `config.local.php`: host `127.0.0.1`, port `3306`,
-user `root`, password `taha1234`. If that password is refused, the tool
+user `root`, and the password written there. If that password is refused, the tool
 automatically tries the empty password (XAMPP's default), so a standard XAMPP
 works without changes. For another port or password, change `DB_PORT` /
 `DB_PASS` there.
@@ -41,11 +45,11 @@ package, so the Setup page below asks for the cPanel database details.
    `curl`, `dom`, `mbstring`. Set `upload_max_filesize`/`post_max_size` to 6M.
    Run AutoSSL so the tool uses https.
 4. **Open the tool address.** The first visit shows the **Setup page**: enter
-   the database details, choose the tool password, check the LibreTranslate
+   the database details, choose the tool login and password, check the LibreTranslate
    address and click *Test and save*. Setup tests everything, creates the
    tables and saves the settings itself (`config.local.php`); no file needs
    editing. Afterwards the Setup page switches itself off.
-5. **Check:** open the tool. The bottom-left corner must say *Engine online*.
+5. **Check:** sign in at `/login`. The top bar must say *Engine online*.
    Optionally, from any PC with Node.js 18+:
    `node cli/smoke-test.mjs --server https://translate.yourcompany.com`
    (set `WEBLINGO_PASSWORD` first).

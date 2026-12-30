@@ -15,8 +15,13 @@ return array(
     // Public address of this tool, no trailing slash.
     'APP_URL' => 'https://translate.yourcompany.com',
 
-    // Optional shared password for the tool screen. Leave empty for no login.
+    // Login and password for the sign-in page. Without a password nobody can
+    // open the tool. Use at least 8 characters.
+    'TOOL_USERNAME' => 'admin',
     'TOOL_PASSWORD' => '',
+
+    // Optional: shown on the website for people who need a login.
+    'CONTACT_EMAIL' => '',
 
     // Your LibreTranslate server.
     'LIBRETRANSLATE_URL' => 'http://117.102.7.15:8089',
